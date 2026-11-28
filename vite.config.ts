@@ -73,11 +73,6 @@ export default defineConfig(({command}) => {
   test: {
     globals: true,
     environment: 'jsdom',
-    server: {
-      deps: {
-        inline: ['@dugrema/node-forge'],
-      },
-    },
   },
 }});
 

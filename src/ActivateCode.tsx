@@ -3,7 +3,7 @@ import { FileInput } from 'flowbite-react';
 import { AppWorkers } from './workers/workers';
 import useWorkers from './workers/WorkerProvider';
 import { DelegationChallengeType } from './workers/connection.worker';
-import { certificates, ed25519, forgeCsr, messageStruct } from 'millegrilles.cryptography';
+import { certificates, ed25519, messageStruct } from 'millegrilles.cryptography';
 import { useTranslation } from 'react-i18next';
 import { RenewCertificate } from './ApplicationList';
 import { prepareAuthentication, PrepareAuthenticationResult, signAuthenticationRequest } from './webauthn';
@@ -309,7 +309,7 @@ function MessageBoxForm(props: MessageBoxFormProps) {
                         let csr = result.csr;
 
                         // Confirm the username in the CSR (field common name - CN).
-                        let usernameCsr = forgeCsr.verifyUserCsr(csr);
+                        let usernameCsr = (await certificates.verifyCsr(csr)).commonName;
                         if(username !== usernameCsr) {
                             throw new Error("CSR is for another user");
                         }
@@ -437,7 +437,7 @@ type SystemKeyfileType = {
 
 async function activateDelegation(workers: AppWorkers, challenge: DelegationChallengeType, keyFile: SystemKeyfileType, password: string) {
 
-    let privateCaKey = forgeCsr.loadPrivateKey(keyFile.racine.cleChiffree, password);
+    let privateCaKey = await certificates.loadPrivateKeyEd25519(keyFile.racine.cleChiffree, password);
     let caCertificate = certificates.wrapperFromPems([keyFile.racine.certificat]);
     let caSigningKey = await ed25519.newMessageSigningKey(privateCaKey, caCertificate);
 

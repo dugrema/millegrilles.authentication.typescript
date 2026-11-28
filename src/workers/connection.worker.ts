@@ -1,5 +1,5 @@
 import { expose } from 'comlink';
-import { forgeCsr, messageStruct } from 'millegrilles.cryptography'
+import { certificates, messageStruct } from 'millegrilles.cryptography'
 import { ConnectionWorker, MessageResponse, SubscriptionCallback, SubscriptionParameters } from './connectionV3';
 // import { ConnectionWorker, MessageResponse, SubscriptionCallback, SubscriptionParameters } from 'millegrilles.reactdeps.typescript'; // TODO
 
@@ -92,13 +92,21 @@ export class AuthenticationConnectionWorker extends ConnectionWorker {
     }
 
     /**
-     * Wrapper for the forgeCsr.createCsr method.
+     * Wrapper for the certificates.generateCsr method.
+     * The library returns the request as `csr`; it is mapped back to `pem` here so
+     * `Login.tsx` and the existing `UserCertificateRequest` IDB entries keep working.
      * @param username 
      * @param userId 
      * @returns 
      */
     async createCertificateRequest(username: string, userId?: string): Promise<{pem: string, privateKeyPem: string, privateKey: Uint8Array, publicKey: Uint8Array}> {
-        return await forgeCsr.createCsr(username, userId);
+        const result = await certificates.generateCsr(username, userId);
+        return {
+            pem: result.csr,
+            privateKeyPem: result.privateKeyPem,
+            privateKey: result.privateKey,
+            publicKey: result.publicKey,
+        };
     }
 
     async respondChallengeRegistrationWebauthn(response: Object): Promise<MessageResponse> {
