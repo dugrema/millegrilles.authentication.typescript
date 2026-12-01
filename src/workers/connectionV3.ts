@@ -219,10 +219,13 @@ export default class ConnectionSocketio {
 
     /**
      * Prepares a message factory for a user (key/certificate).
-     * @param signingKey A user's private key
-     * @param certificate A user's certificate
+     * @param signingKey A user's Ed25519 signing key
+     * @param x25519PrivateKey Optional X25519 private key for v2 encryption
      */
-    prepareMessageFactory(signingKey: ed25519.MessageSigningKey) {
+    prepareMessageFactory(signingKey: ed25519.MessageSigningKey, x25519PrivateKey?: Uint8Array) {
+        if(x25519PrivateKey) {
+            signingKey.x25519PrivateKey = x25519PrivateKey;
+        }
         signingKey.certificate.populateExtensions();
         this.messageFactory = new MessageFactory(signingKey);
     }
@@ -550,9 +553,9 @@ export class ConnectionWorker {
         return true;
     }
 
-    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>) {
+    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>, x25519PrivateKey?: Uint8Array | undefined) {
         if(!this.connection) throw new Error("Connection is not initialized");
-        const signingKey = await ed25519.messageSigningKeyFromBytes(privateKey, certificate);
+        const signingKey = await ed25519.messageSigningKeyFromBytesWithX25519(privateKey, certificate, x25519PrivateKey);
         // console.trace("Preparing message factory with key", signingKey);
         return this.connection.prepareMessageFactory(signingKey);
     }

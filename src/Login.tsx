@@ -657,7 +657,14 @@ export async function userLoginVerification(username: string): Promise<UserLogin
     let content = await JSON.parse(response.data.contenu) as UserLoginVerificationResult;
     if(content.certificat && userIdb?.request) {
         const certificate = content.certificat;
-        await receiveCertificate(username, certificate);
+        // Pass X25519 keys from the pending request to the received certificate
+        const requestEntry = userIdb.request;
+        await receiveCertificate(
+            username, certificate,
+            requestEntry?.x25519PrivateKey,
+            requestEntry?.x25519PrivateKeyPem,
+            requestEntry?.x25519PublicKey,
+        );
 
         // Do a new request to check that the back-end will accept activation with this certificate
         const certificateRequest = userIdb.request;
@@ -683,7 +690,11 @@ export async function createCertificateRequest(workers: AppWorkers, username: st
         publicKey: request.publicKey, 
         privateKey: request.privateKey, 
         publicKeyString, 
-        privateKeyPem: request.privateKeyPem
+        privateKeyPem: request.privateKeyPem,
+        // v2 independent X25519 encryption key
+        x25519PrivateKey: request.x25519PrivateKey,
+        x25519PrivateKeyPem: request.x25519PrivateKeyPem,
+        x25519PublicKey: request.x25519PublicKey,
     };
 
     await updateUser({username, request: requestEntry});
@@ -705,7 +716,13 @@ async function registerUser(workers: AppWorkers, username: string, sessionDurati
 
     // Get the newly generated certificate chain. The last one is the CA, remove it from the chain.
     let certificate = response.certificat;
-    await receiveCertificate(username, certificate);
+    // Pass X25519 keys from the CSR generation to the received certificate
+    await receiveCertificate(
+        username, certificate,
+        certificateRequest.x25519PrivateKey,
+        certificateRequest.x25519PrivateKeyPem,
+        certificateRequest.x25519PublicKey,
+    );
 
     // Activate the server session
     await performLogin(workers, username, sessionDuration, totpCode);
@@ -857,7 +874,15 @@ async function authenticateHttpSession(workers: AppWorkers, username: string, de
             // Save the new certificate over the old one
             // Get the newly generated certificate chain. The last one is the CA, remove it from the chain.
             let certificate = responseContent.certificat;
-            await receiveCertificate(username, certificate);
+            // Check if we have a pending request with X25519 keys
+            const userDbInfo = await getUser(username);
+            const requestEntry = userDbInfo?.request;
+            await receiveCertificate(
+                username, certificate,
+                requestEntry?.x25519PrivateKey,
+                requestEntry?.x25519PrivateKeyPem,
+                requestEntry?.x25519PublicKey,
+            );
         }
 
         // Activate the server session
@@ -916,9 +941,10 @@ export async function authenticateConnectionWorker(workers: AppWorkers, username
     }
 
     // Initialize the message factory with the user's information.
-    const { privateKey, certificate } = certificateInfo;
+    const { privateKey, certificate, x25519PrivateKey } = certificateInfo;
     // console.trace("Preparing message factory with ", certificate);
-    await workers.connection.prepareMessageFactory(privateKey, certificate);
+    // Convert null to undefined for the signing key constructor
+    await workers.connection.prepareMessageFactory(privateKey, certificate, x25519PrivateKey || undefined);
 
     // Authenticate the connection
     if(!await workers.connection.authenticate(true)) throw new Error('Authentication failed (api mapping)');
@@ -946,7 +972,15 @@ async function authenticateTotp(workers: AppWorkers, username: string, totpCode:
         // Save the new certificate over the old one
         // Get the newly generated certificate chain. The last one is the CA, remove it from the chain.
         let certificate = authenticationResponse.certificat;
-        await receiveCertificate(username, certificate);
+        // Check if we have a pending request with X25519 keys
+        const userDbInfo = await getUser(username);
+        const requestEntry = userDbInfo?.request;
+        await receiveCertificate(
+            username, certificate,
+            requestEntry?.x25519PrivateKey,
+            requestEntry?.x25519PrivateKeyPem,
+            requestEntry?.x25519PublicKey,
+        );
     }
 
     // Activate the server session

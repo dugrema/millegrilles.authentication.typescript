@@ -13,6 +13,10 @@ export type UserCertificate = {
     publicKey: Uint8Array,
     privateKey: Uint8Array,
     publicKeyString: string,
+    // v2 independent X25519 encryption key
+    x25519PrivateKey: Uint8Array | null,
+    x25519PrivateKeyPem: string | null,
+    x25519PublicKey: Uint8Array | null,
 };
 
 export type UserCertificateRequest = {
@@ -21,6 +25,10 @@ export type UserCertificateRequest = {
     privateKey: Uint8Array,
     publicKeyString: string,
     privateKeyPem: string,
+    // v2 independent X25519 encryption key
+    x25519PrivateKey: Uint8Array,
+    x25519PrivateKeyPem: string,
+    x25519PublicKey: Uint8Array,
 };
 
 export type UserStoreType = {
@@ -35,6 +43,10 @@ export type UserStoreType = {
     ca?: string;
     certificat?: Array<string>,
     clePriveePem?: string,
+    // v2 independent X25519 encryption key (top-level for backward compat with clear operations)
+    x25519PrivateKey?: Uint8Array | null,
+    x25519PrivateKeyPem?: string | null,
+    x25519PublicKey?: Uint8Array | null,
 };
 
 export async function openDB(upgrade?: boolean): Promise<IDBPDatabase> {
@@ -163,7 +175,7 @@ export async function maintenance(username: string, maxAge?: number) {
     // ])
 }
 
-export async function receiveCertificate(username: string, certificate: Array<string>) {
+export async function receiveCertificate(username: string, certificate: Array<string>, x25519PrivateKey?: Uint8Array, x25519PrivateKeyPem?: string, x25519PublicKey?: Uint8Array) {
     let ca = certificate.pop();
 
     let userIdb = await getUser(username);
@@ -178,6 +190,10 @@ export async function receiveCertificate(username: string, certificate: Array<st
         publicKey: certificateRequest.publicKey,
         privateKey: certificateRequest.privateKey,
         publicKeyString: certificateRequest.publicKeyString,
+        // Transfer X25519 keys from request or pass-through
+        x25519PrivateKey: x25519PrivateKey ?? certificateRequest.x25519PrivateKey,
+        x25519PrivateKeyPem: x25519PrivateKeyPem ?? certificateRequest.x25519PrivateKeyPem,
+        x25519PublicKey: x25519PublicKey ?? certificateRequest.x25519PublicKey,
     };
     await updateUser({
         username, certificate: certificateEntry,
@@ -190,8 +206,10 @@ export async function receiveCertificate(username: string, certificate: Array<st
 export async function clearCertificate(username: string) {
     await updateUser({
         username, certificate: undefined,
-        // legacy web apps
+        // Legacy
         ca: undefined, certificat: undefined, clePriveePem: undefined,
+        // X25519 keys
+        x25519PrivateKey: undefined, x25519PrivateKeyPem: undefined, x25519PublicKey: undefined,
     });
 }
 
@@ -262,6 +280,8 @@ export async function clearUserCertificate(username: string) {
         certificate: null, request: null,
         // Legacy
         clePriveePem: null, ca: null, certificat: null,
+        // X25519 keys
+        x25519PrivateKey: null, x25519PrivateKeyPem: null, x25519PublicKey: null,
     };
   
     const db = await openDB();

@@ -380,6 +380,10 @@ export function RenewCertificate(props?: RenewCertificateProps) {
                         publicKey: certificateRequest.publicKey,
                         privateKey: certificateRequest.privateKey,
                         publicKeyString: certificateRequest.publicKeyString,
+                        // v2 independent X25519 encryption key
+                        x25519PrivateKey: certificateRequest.x25519PrivateKey,
+                        x25519PrivateKeyPem: certificateRequest.x25519PrivateKeyPem,
+                        x25519PublicKey: certificateRequest.x25519PublicKey,
                     };
                     await updateUser({
                         username, certificate: certificateEntry,
@@ -390,7 +394,10 @@ export function RenewCertificate(props?: RenewCertificateProps) {
 
                     // Update the message factory to start using the new certificate immediately
                     // console.trace("Preparing message factory with ", certificate);
-                    await workers?.connection.prepareMessageFactory(certificateRequest.privateKey, certificate);
+                    await workers?.connection.prepareMessageFactory(
+                        certificateRequest.privateKey, certificate,
+                        certificateRequest.x25519PrivateKey || undefined,
+                    );
 
                     // Cleanup screen, this removes the <RenewCertificate> element.
                     setCertificateRemoteVersions(undefined);
