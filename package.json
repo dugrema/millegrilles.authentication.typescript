@@ -21,7 +21,7 @@
     "i18next-http-backend": "^4.0.0",
     "json-stable-stringify": "^1.3.0",
     "millegrilles.cryptography": "git+https://git.maple.maceroc.com/millegrilles.cryptographie.ts.git#x25519_refact2026",
-    "millegrilles.reactdeps.typescript": "git+https://git.maple.maceroc.com/millegrilles.reactdeps.typescript.git",
+    "millegrilles.reactdeps.typescript": "git+https://git.maple.maceroc.com/millegrilles.reactdeps.typescript.git#x25519_refact2026",
     "moment": "^2.30.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
