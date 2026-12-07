@@ -810,7 +810,10 @@ export async function performLogin(workers: AppWorkers, username: string, sessio
         if(userDbInfo?.certificate && loginInfo.challenge_certificat) {
             // We got a challenge to authenticate with the certificate.
             // console.trace("Preparing message factory with ", userDbInfo);
-            await workers.connection.prepareMessageFactory(userDbInfo.certificate.privateKey, userDbInfo.certificate.certificate);
+            // v2: pass the certificate's independent X25519 private key (absent on
+            // legacy certificates) so V2 key entries in encrypted replies can be
+            // decrypted (D-027).
+            await workers.connection.prepareMessageFactory(userDbInfo.certificate.privateKey, userDbInfo.certificate.certificate, userDbInfo.certificate.x25519PrivateKey || undefined);
             const authenticationResponse = await certificateAuthentication(workers, loginInfo.challenge_certificat, sessionDuration);
             return {authenticated: authenticationResponse.auth, userId: authenticationResponse.userId};
         } else if(totpCode) {
