@@ -1,6 +1,6 @@
 services:
   webapi:
-    image: nexus.maple.maceroc.com/docker_millegrilles/millegrilles/web_python:2026.8.18
+    image: nexus.maple.maceroc.com/docker_millegrilles/millegrilles/web_python:2026.8.20
     x-millegrilles-certificat:
       roles:
         - private_webapi
