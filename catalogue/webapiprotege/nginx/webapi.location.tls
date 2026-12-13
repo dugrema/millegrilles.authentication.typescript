@@ -13,4 +13,6 @@ location /millegrilles/socket.io {
   proxy_ssl_trusted_certificate /usr/share/nginx/files/certs/millegrille.cert.pem;
   proxy_ssl_verify       on;
   proxy_ssl_verify_depth 1;
+  proxy_ssl_server_name on;
+  proxy_ssl_name $proxy_host;
 }
