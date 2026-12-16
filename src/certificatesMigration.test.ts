@@ -20,9 +20,7 @@ async function createCertificateRequest(username: string, userId?: string) {
         privateKeyPem: result.privateKeyPem,
         privateKey: result.privateKey,
         publicKey: result.publicKey,
-        x25519PrivateKey: result.x25519PrivateKey,
-        x25519PrivateKeyPem: result.x25519PrivateKeyPem,
-        x25519PublicKey: result.x25519PublicKey,
+        cleChiffrement: result.cleChiffrement,
     };
 }
 
@@ -64,10 +62,11 @@ describe('CSR generation (connection.worker.createCertificateRequest)', () => {
         expect(entry.privateKeyPem).toMatch(/^-----BEGIN PRIVATE KEY-----/);
         expect(entry.privateKey).toHaveLength(32);     // ed25519 seed
         expect(entry.publicKey).toHaveLength(32);
-        // X25519 independent encryption key (v2)
-        expect(entry.x25519PrivateKey).toBeDefined();
-        expect(entry.x25519PrivateKeyPem).toBeDefined();
-        expect(entry.x25519PublicKey).toHaveLength(32);
+        // Clé de chiffrement V2 indépendante (extension X-Key) — politique par
+        // défaut P-384 > X448 > X25519 (clean break D-Q2/Q7: plus de x25519*).
+        expect(entry.cleChiffrement).toBeDefined();
+        expect(['secp384r1', 'x448', 'x25519']).toContain(entry.cleChiffrement.algo);
+        expect(entry.cleChiffrement.publicKey.length).toBeGreaterThan(0);
     });
 
     it('writes standard RFC 8410 keys, unlike the old fork', async () => {

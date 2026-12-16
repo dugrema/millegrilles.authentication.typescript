@@ -380,10 +380,9 @@ export function RenewCertificate(props?: RenewCertificateProps) {
                         publicKey: certificateRequest.publicKey,
                         privateKey: certificateRequest.privateKey,
                         publicKeyString: certificateRequest.publicKeyString,
-                        // v2 independent X25519 encryption key
-                        x25519PrivateKey: certificateRequest.x25519PrivateKey,
-                        x25519PrivateKeyPem: certificateRequest.x25519PrivateKeyPem,
-                        x25519PublicKey: certificateRequest.x25519PublicKey,
+                        // Clé de chiffrement V2 (extension X-Key) — report depuis la
+                        // requête en cours (D-Q3: clé fraîche, jamais d'ancienne clé).
+                        cleChiffrement: certificateRequest.cleChiffrement,
                     };
                     await updateUser({
                         username, certificate: certificateEntry,
@@ -396,7 +395,7 @@ export function RenewCertificate(props?: RenewCertificateProps) {
                     // console.trace("Preparing message factory with ", certificate);
                     await workers?.connection.prepareMessageFactory(
                         certificateRequest.privateKey, certificate,
-                        certificateRequest.x25519PrivateKey || undefined,
+                        certificateRequest.cleChiffrement || undefined,
                     );
 
                     // Cleanup screen, this removes the <RenewCertificate> element.

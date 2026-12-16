@@ -95,21 +95,21 @@ export class AuthenticationConnectionWorker extends ConnectionWorker {
      * Wrapper for the certificates.generateCsr method.
      * The library returns the request as `csr`; it is mapped back to `pem` here so
      * `Login.tsx` and the existing `UserCertificateRequest` IDB entries keep working.
-     * Also passes through the independent X25519 key for v2 encryption.
+     * Also passes through the independent encryption key (extension X-Key —
+     * `CryptoKey` non-extractable ou octets bruts, clean break D-Q2/Q7: plus de
+     * champ `x25519*`).
      * @param username 
      * @param userId 
      * @returns 
      */
-    async createCertificateRequest(username: string, userId?: string): Promise<{pem: string, privateKeyPem: string, privateKey: Uint8Array, publicKey: Uint8Array, x25519PrivateKey: Uint8Array, x25519PrivateKeyPem: string, x25519PublicKey: Uint8Array}> {
+    async createCertificateRequest(username: string, userId?: string): Promise<{pem: string, privateKeyPem: string, privateKey: Uint8Array, publicKey: Uint8Array, cleChiffrement: certificates.GenerateCsrResult['cleChiffrement']}> {
         const result = await certificates.generateCsr(username, userId);
         return {
             pem: result.csr,
             privateKeyPem: result.privateKeyPem,
             privateKey: result.privateKey,
             publicKey: result.publicKey,
-            x25519PrivateKey: result.x25519PrivateKey,
-            x25519PrivateKeyPem: result.x25519PrivateKeyPem,
-            x25519PublicKey: result.x25519PublicKey,
+            cleChiffrement: result.cleChiffrement,
         };
     }
 

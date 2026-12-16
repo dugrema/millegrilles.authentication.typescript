@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { certificates, ed25519, messageStruct } from 'millegrilles.cryptography';
+import { certificates, cryptoAlgos, ed25519, messageStruct } from 'millegrilles.cryptography';
 
 const CONST_TRANSPORTS = ['websocket', 'polling'];
 
@@ -219,13 +219,10 @@ export default class ConnectionSocketio {
 
     /**
      * Prepares a message factory for a user (key/certificate).
-     * @param signingKey A user's Ed25519 signing key
-     * @param x25519PrivateKey Optional X25519 private key for v2 encryption
+     * @param signingKey A user's Ed25519 signing key (clé de chiffrement V2
+     * éventuellement déjà associée — `MessageSigningKey.cleChiffrement`)
      */
-    prepareMessageFactory(signingKey: ed25519.MessageSigningKey, x25519PrivateKey?: Uint8Array) {
-        if(x25519PrivateKey) {
-            signingKey.x25519PrivateKey = x25519PrivateKey;
-        }
+    prepareMessageFactory(signingKey: ed25519.MessageSigningKey) {
         signingKey.certificate.populateExtensions();
         this.messageFactory = new MessageFactory(signingKey);
     }
@@ -553,9 +550,9 @@ export class ConnectionWorker {
         return true;
     }
 
-    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>, x25519PrivateKey?: Uint8Array | undefined) {
+    async prepareMessageFactory(privateKey: Uint8Array, certificate: Array<string>, cleChiffrement?: cryptoAlgos.CleChiffrementPrivee) {
         if(!this.connection) throw new Error("Connection is not initialized");
-        const signingKey = await ed25519.messageSigningKeyFromBytesWithX25519(privateKey, certificate, x25519PrivateKey);
+        const signingKey = await ed25519.messageSigningKeyFromBytesWithCle(privateKey, certificate, cleChiffrement);
         // console.trace("Preparing message factory with key", signingKey);
         return this.connection.prepareMessageFactory(signingKey);
     }

@@ -657,14 +657,10 @@ export async function userLoginVerification(username: string): Promise<UserLogin
     let content = await JSON.parse(response.data.contenu) as UserLoginVerificationResult;
     if(content.certificat && userIdb?.request) {
         const certificate = content.certificat;
-        // Pass X25519 keys from the pending request to the received certificate
+        // Pass the encryption key from the pending request to the received
+        // certificate (D-Q3: la requête porte toujours la clé fraîche).
         const requestEntry = userIdb.request;
-        await receiveCertificate(
-            username, certificate,
-            requestEntry?.x25519PrivateKey,
-            requestEntry?.x25519PrivateKeyPem,
-            requestEntry?.x25519PublicKey,
-        );
+        await receiveCertificate(username, certificate, requestEntry?.cleChiffrement);
 
         // Do a new request to check that the back-end will accept activation with this certificate
         const certificateRequest = userIdb.request;
@@ -691,10 +687,8 @@ export async function createCertificateRequest(workers: AppWorkers, username: st
         privateKey: request.privateKey, 
         publicKeyString, 
         privateKeyPem: request.privateKeyPem,
-        // v2 independent X25519 encryption key
-        x25519PrivateKey: request.x25519PrivateKey,
-        x25519PrivateKeyPem: request.x25519PrivateKeyPem,
-        x25519PublicKey: request.x25519PublicKey,
+        // Clé de chiffrement V2 (extension X-Key) — fraîche par requête (D-Q3)
+        cleChiffrement: request.cleChiffrement,
     };
 
     await updateUser({username, request: requestEntry});
@@ -716,13 +710,9 @@ async function registerUser(workers: AppWorkers, username: string, sessionDurati
 
     // Get the newly generated certificate chain. The last one is the CA, remove it from the chain.
     let certificate = response.certificat;
-    // Pass X25519 keys from the CSR generation to the received certificate
-    await receiveCertificate(
-        username, certificate,
-        certificateRequest.x25519PrivateKey,
-        certificateRequest.x25519PrivateKeyPem,
-        certificateRequest.x25519PublicKey,
-    );
+    // Pass the encryption key from the CSR generation to the received certificate
+    // (D-Q3: aucune réutilisation de clé antérieure).
+    await receiveCertificate(username, certificate, certificateRequest.cleChiffrement);
 
     // Activate the server session
     await performLogin(workers, username, sessionDuration, totpCode);
@@ -810,10 +800,10 @@ export async function performLogin(workers: AppWorkers, username: string, sessio
         if(userDbInfo?.certificate && loginInfo.challenge_certificat) {
             // We got a challenge to authenticate with the certificate.
             // console.trace("Preparing message factory with ", userDbInfo);
-            // v2: pass the certificate's independent X25519 private key (absent on
-            // legacy certificates) so V2 key entries in encrypted replies can be
-            // decrypted (D-027).
-            await workers.connection.prepareMessageFactory(userDbInfo.certificate.privateKey, userDbInfo.certificate.certificate, userDbInfo.certificate.x25519PrivateKey || undefined);
+            // v2: pass the certificate's independent encryption key (extension
+            // X-Key — CryptoKey non-extractable ou octets bruts) so V2 key
+            // entries in encrypted replies can be decrypted (dispatch algo).
+            await workers.connection.prepareMessageFactory(userDbInfo.certificate.privateKey, userDbInfo.certificate.certificate, userDbInfo.certificate.cleChiffrement || undefined);
             const authenticationResponse = await certificateAuthentication(workers, loginInfo.challenge_certificat, sessionDuration);
             return {authenticated: authenticationResponse.auth, userId: authenticationResponse.userId};
         } else if(totpCode) {
@@ -877,15 +867,10 @@ async function authenticateHttpSession(workers: AppWorkers, username: string, de
             // Save the new certificate over the old one
             // Get the newly generated certificate chain. The last one is the CA, remove it from the chain.
             let certificate = responseContent.certificat;
-            // Check if we have a pending request with X25519 keys
+            // Check if we have a pending request carrying the encryption key
             const userDbInfo = await getUser(username);
             const requestEntry = userDbInfo?.request;
-            await receiveCertificate(
-                username, certificate,
-                requestEntry?.x25519PrivateKey,
-                requestEntry?.x25519PrivateKeyPem,
-                requestEntry?.x25519PublicKey,
-            );
+            await receiveCertificate(username, certificate, requestEntry?.cleChiffrement);
         }
 
         // Activate the server session
@@ -944,10 +929,10 @@ export async function authenticateConnectionWorker(workers: AppWorkers, username
     }
 
     // Initialize the message factory with the user's information.
-    const { privateKey, certificate, x25519PrivateKey } = certificateInfo;
+    const { privateKey, certificate, cleChiffrement } = certificateInfo;
     // console.trace("Preparing message factory with ", certificate);
     // Convert null to undefined for the signing key constructor
-    await workers.connection.prepareMessageFactory(privateKey, certificate, x25519PrivateKey || undefined);
+    await workers.connection.prepareMessageFactory(privateKey, certificate, cleChiffrement || undefined);
 
     // Authenticate the connection
     if(!await workers.connection.authenticate(true)) throw new Error('Authentication failed (api mapping)');
@@ -975,15 +960,10 @@ async function authenticateTotp(workers: AppWorkers, username: string, totpCode:
         // Save the new certificate over the old one
         // Get the newly generated certificate chain. The last one is the CA, remove it from the chain.
         let certificate = authenticationResponse.certificat;
-        // Check if we have a pending request with X25519 keys
+        // Check if we have a pending request carrying the encryption key
         const userDbInfo = await getUser(username);
         const requestEntry = userDbInfo?.request;
-        await receiveCertificate(
-            username, certificate,
-            requestEntry?.x25519PrivateKey,
-            requestEntry?.x25519PrivateKeyPem,
-            requestEntry?.x25519PublicKey,
-        );
+        await receiveCertificate(username, certificate, requestEntry?.cleChiffrement);
     }
 
     // Activate the server session
